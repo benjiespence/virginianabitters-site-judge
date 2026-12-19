@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site Judge</title>
+<meta name="claude:search" content="An evaluation tool that scores the pages of a small cocktail bitters business website. An AI judge rates each page from 1 to 5 on marketing, teaching, next steps, voice, and accuracy, with quoted evidence and suggestions, alongside automatic code checks. Like an LLM-as-judge eval dashboard or a website audit scorecard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f7f1e5,#141a15);--card:light-dark(#fcf8f0,#1c241e);--ink:light-dark(#1b1b1b,#ece6d8);
+  --muted:light-dark(#5d5a55,#a9a497);--line:light-dark(#ddd1bb,#334036);--green:light-dark(#3d5a40,#8fb593);
+  --green-ink:light-dark(#fff,#0f1510);--warn:light-dark(#9a6a00,#e0b35a);--bad:light-dark(#a23b2a,#ec8a77);--bar:light-dark(#e6dcc8,#2a352c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Libre Baskerville",Georgia,serif;font-weight:400;line-height:1.15;margin:0 0 .4em}
+h1{font-size:clamp(32px,6vw,48px)}h2{font-size:24px;margin-top:2.2rem}h3{font-size:18px}
+a{color:var(--green)}
+main{width:min(1100px,100% - 32px);margin:0 auto;padding:28px 0 60px}
+.sub{color:var(--muted);max-width:68ch;margin:0 0 1.2rem}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px;align-items:stretch;margin-top:1rem}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+.big{font-family:"Libre Baskerville",Georgia,serif;font-size:clamp(64px,12vw,104px);line-height:1;color:var(--green)}
+.big small{font-size:.3em;color:var(--muted)}
+.row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 3em;gap:10px;align-items:center;margin:9px 0;font-size:15px}
+.track{height:12px;background:var(--bar);border-radius:6px;overflow:hidden}
+.fill{height:100%;background:var(--green);border-radius:6px;width:0;transition:width .5s}
+.fill.mid{background:var(--warn)}.fill.low{background:var(--bad)}
+.num{text-align:end;font-variant-numeric:tabular-nums}
+button{font:inherit;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--green);background:var(--green);color:var(--green-ink);cursor:pointer}
+button.ghost{background:transparent;color:var(--green)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 0}
+.status{color:var(--muted);font-size:15px}
+.checks{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.checks li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;margin-inline-end:8px}
+.tag.pass{background:var(--green);color:var(--green-ink)}.tag.flag{background:var(--warn);color:#1b1b1b}
+.finds{margin:6px 0 0;padding-inline-start:1.2em;color:var(--muted);font-size:14px}
+.pages{display:grid;gap:10px}
+details.page{background:var(--card);border:1px solid var(--line);border-radius:12px}
+details.page>summary{list-style:none;cursor:pointer;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+details.page>summary::-webkit-details-marker{display:none}
+.pname{font-family:"Libre Baskerville",Georgia,serif;font-size:18px}
+.pscore{font-family:"Libre Baskerville",Georgia,serif;font-size:26px;color:var(--green)}
+.minis{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.mini{font-size:13px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px}
+.pbody{padding:0 16px 16px}
+.crit{border-top:1px solid var(--line);padding:12px 0}
+.crit h3{display:flex;justify-content:space-between;gap:10px}
+.quote{border-inline-start:3px solid var(--green);padding:2px 0 2px 10px;margin:6px 0;font-style:italic}
+.quote.unverified{border-color:var(--bad)}
+.ver{font-size:13px;color:var(--muted)}.ver.bad{color:var(--bad)}
+.note{color:var(--muted);font-size:14px}
+#report{min-height:320px}
+textarea{width:100%;min-height:220px;font:14px/1.5 ui-monospace,Consolas,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px}
+.edited{color:var(--warn);font-size:13px;margin-inline-start:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:start;padding:7px 8px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--muted)}
+.scroll{overflow-x:auto}
+.how{max-width:72ch}
+.how dt{font-weight:600;margin-top:.7rem}.how dd{margin:0;color:var(--muted)}
+.empty{color:var(--muted);font-style:italic}
+@media(prefers-reduced-motion:reduce){.fill{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Site Judge</h1>
+  <p class="sub">Scores each page of <a href="https://www.virginianabitters.com">virginianabitters.com</a> with an AI judge on five criteria, plus automatic code checks for the brand rules. Each score comes with a quote from the page as evidence and one suggestion to improve it.</p>
+
+  <section class="top">
+    <div class="panel">
+      <div class="note">Site score</div>
+      <div class="big" id="overall">&ndash;<small> / 100</small></div>
+      <p class="note" id="overall-note">Not judged yet. Each full run asks Claude once per page, seven times in all.</p>
+      <div class="actions">
+        <button id="run-all" type="button">Judge the whole site</button>
+        <button id="stop" type="button" class="ghost" hidden>Stop</button>
+      </div>
+      <p class="status" id="status" aria-live="polite"></p>
+    </div>
+    <div class="panel">
+      <div class="note">Average by criterion (1&ndash;5)</div>
+      <div id="crit-bars"></div>
+      <p class="note" id="snap-note"></p>
+    </div>
+  </section>
+
+  <h2>Code checks</h2>
+  <p class="sub">Instant rule checks with no AI. A flag means &ldquo;look at this,&rdquo; not always &ldquo;wrong.&rdquo;</p>
+  <ul class="checks" id="checks"></ul>
+
+  <h2>Pages</h2>
+  <p class="sub">Open a page to see each score, its evidence, and a suggestion. To test a rewrite before you change the site, edit the page text and judge just that page.</p>
+  <div class="pages" id="pages"></div>
+
+  <h2 id="report-h">Issues report</h2>
+  <p class="sub">Created at the end of each full run: every possible issue the judge and the code checks found, as plain text. Copy it and paste it into Claude Code (or save it in Notepad) to work through the fixes.</p>
+  <div class="panel">
+    <textarea id="report" readonly aria-label="Issues report">Run "Judge the whole site" to create the report.</textarea>
+    <div class="actions"><button id="copy-report" type="button">Copy report</button><span class="status" id="copy-status" aria-live="polite"></span></div>
+  </div>
+
+  <h2>Run history</h2>
+  <div class="scroll"><table id="history"></table></div>
+
+  <h2>How the score works</h2>
+  <dl class="how">
+    <dt>Five criteria, each scored 1 to 5 by Claude</dt>
+    <dd>Marketing: makes the products sound worth buying. Teaching: the reader learns something useful about bitters, cocktails, or the brand. Next step: the page makes it clear what to do next. Voice: sounds like one friendly, knowledgeable maker, with consistent names and style. Accuracy and trust: no risky, unsupported, or contradictory claims.</dd>
+    <dt>Judged for the page's purpose</dt>
+    <dd>A FAQ isn't expected to sell as hard as the Home page. The judge first states what the page is for, then scores against that.</dd>
+    <dt>Page score and site score</dt>
+    <dd>A page's score is the average of the criteria that apply to it, scaled to 100. The judge can mark a criterion n/a when it doesn't fit a page's purpose (Marketing on the FAQ, for example), and that criterion isn't counted. The site score is the average of the page scores.</dd>
+    <dt>Suggestions are checked too</dt>
+    <dd>When a suggestion is about existing text, the judge quotes that text, and the quote is matched against the page. A suggestion about text that isn't there is flagged, which catches made-up details like a price the site never lists. The judge also lists any lists it spots missing an Oxford comma, which catches cases the code check can't.</dd>
+    <dt>Evidence is checked</dt>
+    <dd>Every quote the judge gives is matched against the page text. A quote that isn't really on the page is marked in red, which is how you catch the judge making things up.</dd>
+    <dt>Same page, different score?</dt>
+    <dd>AI judges vary a little from run to run. Treat a change of one point on one criterion as noise; look for patterns across runs.</dd>
+  </dl>
+</main>
+
+<script>
+{
+const CRITERIA = [
+  {id:"marketing", name:"Marketing", rubric:"5 = makes the products desirable with specific sensory detail and clear differences between products, and it is obvious what is for sale. 3 = products are mentioned but described generically. 1 = products are absent or unappealing."},
+  {id:"teaching", name:"Teaching", rubric:"5 = the reader learns something useful and accurate about bitters, cocktails, or the brand's story and approach. 3 = some useful information, but thin or vague. 1 = nothing is learned."},
+  {id:"next_step", name:"Next step", rubric:"5 = an obvious, specific next action (check stock, find a market, email, try a recipe, see pairings) appears where the reader needs it. 3 = a next step exists but is buried or vague. 1 = a dead end."},
+  {id:"voice", name:"Voice", rubric:"5 = sounds like one maker who is friendly, knowledgeable, and plain-spoken, written mostly in the first person singular (an occasional phrase that refers to the maker in the third person is a deliberate style choice, not a fault); product names are consistent; the brand is written \"virginiana Bitters\" with lowercase virginiana; lists use the Oxford comma. 3 = mostly consistent with a few lapses. 1 = generic or inconsistent."},
+  {id:"accuracy", name:"Accuracy & trust", rubric:"5 = claims are plausible and specific, measurements make sense, there are no health or medical claims, and nothing contradicts itself. 3 = a vague or questionable claim or two. 1 = risky, false, or contradictory claims."}
+];
+
+const BRAND = "Context: virginiana Bitters is a one-person, small-batch maker of cocktail bitters and single-ingredient extracts in Birmingham, AL, selling at local markets and by email. The site is written in the maker's own first-person voice. Brand rules: the name is written \"virginiana Bitters\" with lowercase virginiana; lists use the Oxford comma; the bitters are numbered #1, #2, #3, #5, and #6. Do not suggest explaining why the bitters are numbered, adding health claims, adding prices or online ordering (sales happen in person and by email), or inventing customer quotes, awards, or facts. Do not assume the maker's gender: refer to them as \"the maker\" or \"you.\" Links appear as [link text](target); a phrase in that form is already a working link.";
+
+const K = "sitejudge.";
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(K+k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(K+k, JSON.stringify(v)); } catch(e){} }
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s ?? "").toLowerCase().replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,"-").replace(/\s+/g," ").trim();
+
+let snapshot = null, sample = null, stopFlag = false;
+let results = store.get("results", {});   // file -> judgment
+let edits = store.get("edits", {});       // file -> edited text
+
+const textOf = p => edits[p.file] ?? p.text;
+const cls = v => v >= 4 ? "" : v >= 3 ? "mid" : "low";
+const applied = r => CRITERIA.map(c => r.scores[c.id]?.score).filter(v => v != null);
+const pageScore = r => { if (!r) return null; const v = applied(r); return v.length ? Math.round(v.reduce((a,b)=>a+b,0) / v.length * 20) : null; };
+const critAvg = (pages, id) => { const v = pages.map(p => results[p.file].scores[id].score).filter(x => x != null); return v.length ? v.reduce((a,b)=>a+b,0) / v.length : null; };
+const stripLinks = s => String(s ?? "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+
+/* ---------- Code checks (no AI) ---------- */
+const CHECKS = [
+  {name:"Brand name is lowercase \"virginiana\"", test:t => [...t.matchAll(/[^\n]{0,40}\bVirginiana\b[^\n]{0,40}/g)].map(m=>m[0])},
+  {name:"First-person singular (no we, our, or us)", test:t => [...t.matchAll(/[^\n]{0,40}\b(we|our|ours|us|we're|we've)\b[^\n]{0,40}/gi)].map(m=>m[0]).filter(s=>!/among us|most of us|all of us|here we are/i.test(s))},
+  {name:"No health or medical claims", test:t => [...t.matchAll(/[^\n]{0,40}\b(cures?|cured|heal(s|ing)?|remed(y|ies)|detox\w*|medicinal|immun\w*|aids? digestion|health benefits?)\b[^\n]{0,40}/gi)].map(m=>m[0])},
+  {name:"Oxford comma in lists (possible misses)", test:t => [...t.matchAll(/(?<![\w#-])[\w#-]+(?: [\w#-]+){0,2}, (?!(like|such as|including|especially)\b)[\w#-]+(?: [\w#-]+)? (and|or) (?!(a|an|the)\b)[\w#-]+(?: [\w#-]+){0,2}[.,;:)]/g)].map(m=>m[0])},
+  {name:"Full product names (#3 House Aromatic, Málà Citrus)", test:t => [...t.matchAll(/#3 House(?! Aromatic)[^\n]{0,20}|\bMala Citrus/g)].map(m=>m[0])},
+  {name:"Every page links somewhere next", test:(t,p) => (p.links && p.links.length) ? [] : ["No links in the page's main content"]}
+];
+
+function renderChecks(){
+  if (!snapshot) return;
+  $("checks").innerHTML = CHECKS.map(ch => {
+    const finds = snapshot.pages.flatMap(p => ch.test(textOf(p), p).map(f => p.name + ": \u201c" + f.trim() + "\u201d"));
+    return `<li><span class="tag ${finds.length ? "flag" : "pass"}">${finds.length ? finds.length + " to review" : "Pass"}</span>${esc(ch.name)}` +
+      (finds.length ? `<ul class="finds">${finds.slice(0,8).map(f=>`<li>${esc(f)}</li>`).join("")}${finds.length>8?`<li>and ${finds.length-8} more</li>`:""}</ul>` : "") + `</li>`;
+  }).join("");
+}
+
+/* ---------- AI judge ---------- */
+function prompt(p){
+  return `You are an expert reviewer of small-business websites, judging one page of a craft cocktail bitters maker's site.
+
+${BRAND}
+
+Page: ${p.name}
+Page text (headings start with ##):
+"""
+${textOf(p)}
+"""
+
+First decide the page's main purpose. Then score the page on each criterion from 1 to 5, judged against that purpose (a FAQ is not expected to sell as hard as the Home page).
+
+Criteria:
+${CRITERIA.map(c => `- ${c.id} (${c.name}): ${c.rubric}`).join("\n")}
+
+For each criterion give:
+- "score": a whole number from 1 to 5, or null only if the criterion truly does not fit this page's purpose (for example, Marketing on a page that is only meant to answer questions). Use null sparingly.
+- "evidence": an exact quote of 4 to 20 words copied from the page text that best supports the score, or "" if nothing applies
+- "suggestion": one specific, practical change to this page that would raise the score, in one sentence. Follow the brand rules. Only refer to things that are actually in the page text: never mention prices, spellings, names, or details that are not there. Use "" when the score is 5 or null.
+- "about": if the suggestion is about existing text, an exact quote of that text from the page; if it proposes adding something new, ""
+
+Also list "oxford_misses": exact quotes of any list of three or more items on the page that is missing the Oxford (serial) comma before "and" or "or". Use [] if there are none.
+
+Return only JSON in this shape:
+{"purpose":"one sentence","oxford_misses":[],"scores":{${CRITERIA.map(c=>`"${c.id}":{"score":0,"evidence":"","suggestion":"","about":""}`).join(",")}},"strength":"the page's biggest strength, one sentence","top_fix":"the single most valuable change, one sentence"}`;
+}
+
+function validate(r){
+  if (!r || typeof r !== "object" || !r.scores) throw new Error("The judge's answer was missing scores.");
+  for (const c of CRITERIA){
+    const s = r.scores[c.id];
+    if (!s) throw new Error("No score for " + c.name + ".");
+    if (s.score === null || s.score === "n/a") { s.score = null; continue; }
+    if (!Number.isFinite(+s.score)) throw new Error("No score for " + c.name + ".");
+    s.score = Math.min(5, Math.max(1, Math.round(+s.score)));
+  }
+  return r;
+}
+
+async function judgePage(p){
+  const r = validate(await sample.json(prompt(p), {modelTier:"default", cache:false}));
+  const text = norm(textOf(p)) + " | " + norm(stripLinks(textOf(p)));   // match quotes with or without link markup
+  for (const c of CRITERIA){
+    const ev = r.scores[c.id].evidence;
+    r.scores[c.id].verified = !ev || text.includes(norm(ev).replace(/^["']|["']$/g,""));
+    const about = r.scores[c.id].about;
+    r.scores[c.id].badRefs = about && !text.includes(norm(about).replace(/^["']|["']$/g,"")) ? [about] : [];
+  }
+  // Keep only real candidates: has a comma, has "and"/"or", and no comma already before the last "and"/"or".
+  r.oxford = (Array.isArray(r.oxford_misses) ? r.oxford_misses : []).map(String)
+    .filter(q => q.includes(",") && /\s(and|or)\s/.test(q) && !/,\s+(and|or)\s/.test(q))
+    .map(q => ({q, found:text.includes(norm(q))}));
+  r.edited = p.file in edits;
+  r.at = new Date().toLocaleString([], {dateStyle:"medium", timeStyle:"short"});
+  results[p.file] = r;
+  store.set("results", results);
+}
+
+/* ---------- Rendering ---------- */
+function renderTop(){
+  const judged = snapshot.pages.filter(p => results[p.file]);
+  const scores = judged.map(p => pageScore(results[p.file]));
+  const overall = scores.length ? Math.round(scores.reduce((a,b)=>a+b,0) / scores.length) : null;
+  $("overall").innerHTML = (overall ?? "&ndash;") + "<small> / 100</small>";
+  $("overall-note").textContent = !judged.length ? "Not judged yet. Each full run asks Claude once per page, seven times in all."
+    : judged.length < snapshot.pages.length ? `Based on ${judged.length} of ${snapshot.pages.length} pages.`
+    : judged.some(p => results[p.file].edited) ? "Includes pages judged with your edited text." : "All pages judged.";
+  $("crit-bars").innerHTML = CRITERIA.map(c => {
+    const avg = judged.length ? critAvg(judged, c.id) : null;
+    return `<div class="row"><span>${esc(c.name)}</span><div class="track"><div class="fill ${cls(avg ?? 0)}" style="width:${(avg ?? 0)/5*100}%"></div></div><span class="num">${avg == null ? "&ndash;" : avg.toFixed(1)}</span></div>`;
+  }).join("");
+}
+
+function renderPages(){
+  const open = new Set([...document.querySelectorAll("details.page[open]")].map(d => d.dataset.file));
+  $("pages").innerHTML = snapshot.pages.map(p => {
+    const r = results[p.file], s = pageScore(r);
+    const minis = r ? CRITERIA.map(c => `<span class="mini">${esc(c.name)} ${r.scores[c.id].score ?? "n/a"}</span>`).join("") : `<span class="mini">Not judged</span>`;
+    const body = r ? `<p><b>Purpose:</b> ${esc(r.purpose)}</p>` + CRITERIA.map(c => {
+        const x = r.scores[c.id];
+        if (x.score == null) return `<div class="crit"><h3><span>${esc(c.name)}</span><span>n/a</span></h3><p class="note">The judge decided this doesn't fit the page's purpose, so it isn't counted.</p></div>`;
+        return `<div class="crit"><h3><span>${esc(c.name)}</span><span>${x.score} / 5</span></h3>` +
+          (x.evidence ? `<div class="quote ${x.verified ? "" : "unverified"}">\u201c${esc(x.evidence)}\u201d</div><div class="ver ${x.verified ? "" : "bad"}">${x.verified ? "Quote found on the page" : "Quote not found on the page: the judge may have made it up"}</div>` : `<div class="ver">No quote given</div>`) +
+          (x.suggestion ? `<p><b>Suggestion:</b> ${esc(x.suggestion)}</p>` : "") +
+          ((x.badRefs || []).length ? `<p class="ver bad">This suggestion is about text that isn't on the page: ${x.badRefs.map(q => "\u201c" + esc(q) + "\u201d").join(", ")}</p>` : "") + `</div>`;
+      }).join("") +
+      ((r.oxford || []).length ? `<div class="crit"><h3><span>Oxford comma misses spotted by the judge</span></h3><ul class="finds">${r.oxford.map(o => `<li>\u201c${esc(o.q)}\u201d${o.found ? "" : ' <span class="ver bad">(not found on the page)</span>'}</li>`).join("")}</ul></div>` : "") +
+      `<div class="crit"><p><b>Biggest strength:</b> ${esc(r.strength)}</p><p><b>Top fix:</b> ${esc(r.top_fix)}</p><p class="note">Judged ${esc(r.at)}${r.edited ? " using your edited text" : ""}.</p></div>`
+      : `<p class="empty">Not judged yet.</p>`;
+    return `<details class="page" data-file="${esc(p.file)}"${open.has(p.file) ? " open" : ""}>
+      <summary><span class="pname">${esc(p.name)}${p.file in edits ? '<span class="edited">edited</span>' : ""}</span><span class="pscore">${s ?? "&ndash;"}</span><span class="minis">${minis}</span></summary>
+      <div class="pbody">${body}
+        <details class="crit"><summary>Edit this page's text to test a rewrite</summary>
+          <p class="note">Changes here are only for judging. They don't change your website.</p>
+          <textarea id="text-${esc(p.file.replace(".html",""))}" data-file="${esc(p.file)}" aria-label="Text of the ${esc(p.name)} page">${esc(textOf(p))}</textarea>
+          <div class="actions"><button type="button" class="judge-one" data-file="${esc(p.file)}">Judge this page</button><button type="button" class="ghost reset" data-file="${esc(p.file)}">Reset to the live text</button></div>
+        </details>
+      </div></details>`;
+  }).join("");
+}
+
+function renderHistory(){
+  const h = store.get("history", []);
+  $("history").innerHTML = h.length
+    ? `<thead><tr><th>When</th><th>Site</th>${CRITERIA.map(c=>`<th>${esc(c.name)}</th>`).join("")}<th>Note</th></tr></thead><tbody>` +
+      h.map(x => `<tr><td>${esc(x.at)}</td><td><b>${esc(x.overall)}</b></td>${CRITERIA.map(c=>`<td>${esc(x.crit[c.id])}</td>`).join("")}<td>${x.edited ? "Includes edits" : ""}</td></tr>`).join("") + `</tbody>`
+    : `<tbody><tr><td class="empty">Full-site runs will be listed here, so you can see whether changes help.</td></tr></tbody>`;
+}
+
+/* ---------- Issues report (plain text to share with Claude Code) ---------- */
+function buildReport(){
+  const pages = snapshot.pages.filter(p => results[p.file]);
+  if (!pages.length) return 'Run "Judge the whole site" to create the report.';
+  const overall = Math.round(pages.reduce((a,p)=>a+pageScore(results[p.file]),0)/pages.length);
+  const L = [];
+  L.push("SITE JUDGE: POSSIBLE ISSUES for www.virginianabitters.com");
+  L.push(`Created ${new Date().toLocaleString([], {dateStyle:"medium", timeStyle:"short"})}. Site text captured ${snapshot.taken}. Site score ${overall}/100.`);
+  if (pages.some(p => results[p.file].edited)) L.push("Note: some pages were judged using edited text, not the live site.");
+  L.push("", "Please review these with me. Some may not be worth changing; check each against the brand rules before editing the site.", "");
+
+  L.push("== CODE CHECKS ==");
+  let flagged = 0;
+  CHECKS.forEach(ch => {
+    const finds = snapshot.pages.flatMap(p => ch.test(textOf(p), p).map(f => `   - ${p.name}: "${f.trim()}"`));
+    if (finds.length){ flagged++; L.push(`* ${ch.name} (${finds.length} to review)`, ...finds); }
+  });
+  if (!flagged) L.push("All code checks passed.");
+  L.push("");
+
+  L.push("== AI JUDGE, BY PAGE (criteria scored below 5) ==");
+  pages.forEach(p => {
+    const r = results[p.file];
+    L.push("", `--- ${p.name} (${p.file}): ${pageScore(r)}/100 ---`);
+    L.push(`Purpose: ${r.purpose}`);
+    L.push(`Top fix: ${r.top_fix}`);
+    CRITERIA.forEach(c => {
+      const x = r.scores[c.id];
+      if (x.score == null || (x.score >= 5 && x.verified)) return;
+      L.push(`* ${c.name}: ${x.score}/5`);
+      if (x.evidence) L.push(`   Evidence: "${x.evidence}"${x.verified ? "" : "  [QUOTE NOT FOUND ON PAGE: the judge may have made it up]"}`);
+      if (x.suggestion) L.push(`   Suggestion: ${x.suggestion}`);
+      if ((x.badRefs || []).length) L.push(`   [SUGGESTION IS ABOUT TEXT NOT ON THE PAGE: ${x.badRefs.map(q => '"' + q + '"').join(", ")}. Treat it with caution.]`);
+    });
+    const na = CRITERIA.filter(c => r.scores[c.id].score == null).map(c => c.name);
+    if (na.length) L.push(`(Not scored, doesn't fit this page: ${na.join(", ")})`);
+    const ox = (r.oxford || []).filter(o => o.found);
+    if (ox.length) L.push("* Oxford comma misses spotted by the judge:", ...ox.map(o => `   - "${o.q}"`));
+  });
+  return L.join("\n");
+}
+
+function renderReport(){ if (snapshot) $("report").value = buildReport(); }
+
+function renderAll(){ renderTop(); renderPages(); renderChecks(); renderHistory(); renderReport(); }
+
+/* ---------- Actions ---------- */
+function setBusy(b){ $("run-all").disabled = b; $("stop").hidden = !b; document.querySelectorAll(".judge-one").forEach(x => x.disabled = b); }
+
+function fail(e){
+  if (e && e.code === "not_granted") return "Claude access wasn't allowed, so the page can't judge. Reload and allow it to try again.";
+  if (e && e.code === "rate_limited") return "You've hit your usage limit for now. Wait a while, then try again.";
+  return "Something went wrong: " + (e && e.message ? e.message : e);
+}
+
+async function runAll(){
+  if (!sample) return;
+  stopFlag = false; setBusy(true);
+  const pages = snapshot.pages;
+  try {
+    for (let i = 0; i < pages.length; i++){
+      if (stopFlag) { $("status").textContent = "Stopped."; break; }
+      $("status").textContent = `Judging ${pages[i].name} (${i+1} of ${pages.length})\u2026`;
+      await judgePage(pages[i]);
+      renderTop(); renderPages();
+    }
+    if (!stopFlag){
+      const crit = {};
+      CRITERIA.forEach(c => { const a = critAvg(pages, c.id); crit[c.id] = a == null ? "n/a" : a.toFixed(1); });
+      const overall = Math.round(pages.reduce((a,p)=>a+pageScore(results[p.file]),0)/pages.length);
+      const h = store.get("history", []);
+      h.unshift({at:new Date().toLocaleString([], {dateStyle:"medium", timeStyle:"short"}), overall, crit, edited: pages.some(p => p.file in edits)});
+      store.set("history", h.slice(0, 20));
+      renderReport();
+      $("status").innerHTML = 'Done. Your <a href="#report-h">issues report</a> is ready to copy.';
+    }
+  } catch(e){ $("status").textContent = fail(e); }
+  setBusy(false); renderAll();
+}
+
+async function runOne(file){
+  if (!sample) return;
+  const p = snapshot.pages.find(x => x.file === file);
+  setBusy(true); $("status").textContent = `Judging ${p.name}\u2026`;
+  try { await judgePage(p); $("status").textContent = `${p.name} judged.`; }
+  catch(e){ $("status").textContent = fail(e); }
+  setBusy(false); renderAll();
+  const d = document.querySelector(`details.page[data-file="${CSS.escape(file)}"]`); if (d) d.open = true;
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.id === "run-all") runAll();
+  else if (b.id === "stop") { stopFlag = true; $("status").textContent = "Stopping after this page\u2026"; }
+  else if (b.id === "copy-report") {
+    const t = $("report");
+    navigator.clipboard.writeText(t.value)
+      .then(() => { $("copy-status").textContent = "Copied. Paste it into Claude Code or Notepad."; })
+      .catch(() => { t.focus(); t.select(); $("copy-status").textContent = "Couldn't copy automatically. The text is selected: press Ctrl+C."; });
+  }
+  else if (b.classList.contains("judge-one")) runOne(b.dataset.file);
+  else if (b.classList.contains("reset")) { delete edits[b.dataset.file]; store.set("edits", edits); renderPages(); renderChecks(); }
+});
+
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.tagName !== "TEXTAREA" || !t.dataset.file) return;
+  const p = snapshot.pages.find(x => x.file === t.dataset.file);
+  if (t.value === p.text) delete edits[p.file]; else edits[p.file] = t.value;
+  store.set("edits", edits);
+  renderChecks();
+});
+
+/* ---------- Start ---------- */
+fetch("snapshot.json").then(r => r.json()).then(s => {
+  snapshot = s;
+  $("snap-note").textContent = `Page text captured from the site on ${s.taken}.`;
+  renderAll();
+}).catch(() => { $("status").textContent = "The site text couldn't be loaded."; });
+
+window.claude?.use?.("sample").then(s => {
+  sample = s;
+  if (!s) { $("run-all").disabled = true; $("status").textContent = "Judging needs Claude, which isn't available in this view. The code checks still work."; }
+}).catch(() => { $("run-all").disabled = true; });
+if (!window.claude?.use) { $("run-all").disabled = true; $("status").textContent = "Open this page on claude.ai to judge with Claude. The code checks still work."; }
+}
+</script>
+</body>
+</html>
