@@ -55,11 +55,14 @@ foreach ($file in $pages.Keys) {
       $names = @{ "#3 House" = "#3 House Aromatic"; "Mala Citrus" = "M$([char]0xE1)l$([char]0xE0) Citrus" }  # same display names as the site
       # Same rules as the site: bitters and core extracts always show; other extracts only while in stock.
       $core = @("Cassia Cinnamon","Cranberry","Gentian Root","Graham Cracker","Green Cardamom","Lavender","Lemon Verbena","Mala Citrus","Passion Fruit","Pink Peppercorn","Schizandra","Vanilla")
-      $shown = $csv | Where-Object { $prod = $_.Product; $_.Type -like "Bitters*" -or [int]$_.'Total in stock' -gt 0 -or @($core | Where-Object { $prod.StartsWith($_) }).Count -gt 0 }
+      $shown = $csv | Where-Object { $prod = $_.Product; $_.Type -like "Bitters*" -or [int]$_.'Total in stock' -gt 0 -or $_.'Made to order' -match '^(y|yes|true|x)\b' -or @($core | Where-Object { $prod.StartsWith($_) }).Count -gt 0 }
       function Get-Card($r) {
         $n = if ($names.ContainsKey($r.Product)) { $names[$r.Product] } else { $r.Product }
         $t = [int]$r.'Total in stock'
-        $badge = if ($t -eq 0) { "Sold out" } elseif ($t -le 2) { "Only $t left" } else { "In stock" }
+        $avail = if ($r.Availability) { $r.Availability.Trim().Substring(0,1).ToLower() + $r.Availability.Trim().Substring(1) } else { "" }
+        $made = $r.'Made to order' -match '^(y|yes|true|x)\b'
+        $badge = if ($made) { "Made to order (I can make more bottles anytime.)" } elseif ($t -eq 0 -and $avail) { "Back in $avail" } elseif ($t -eq 0) { "Sold out" } elseif ($t -le 2) { "Only $t left" } else { "In stock" }
+        if ($avail -and $t -gt 0 -and -not $made) { $badge += " (More coming in $avail.)" }
         "- ${n}: $badge"
       }
       $bitters = ($shown | Where-Object { $_.Type -like "Bitters*" } | ForEach-Object { Get-Card $_ }) -join "`n"
