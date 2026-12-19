@@ -138,7 +138,7 @@ const CRITERIA = [
   {id:"accuracy", name:"Accuracy & trust", rubric:"5 = claims are plausible and specific, measurements make sense, there are no health or medical claims, and nothing contradicts itself. 3 = a vague or questionable claim or two. 1 = risky, false, or contradictory claims."}
 ];
 
-const BRAND = "Context: virginiana Bitters is a one-person, small-batch maker of cocktail bitters and single-ingredient extracts in Birmingham, AL, selling at local markets and by email. The site is written in the maker's own first-person voice. Brand rules: the name is written \"virginiana Bitters\" with lowercase virginiana; lists use the Oxford comma; the bitters are numbered #1, #2, #3, #5, and #6. Do not suggest explaining why the bitters are numbered, adding health claims, adding prices or online ordering (sales happen in person and by email), or inventing customer quotes, awards, or facts. Do not assume the maker's gender: refer to them as \"the maker\" or \"you.\" Links appear as [link text](target); a phrase in that form is already a working link.";
+const BRAND = "Context: virginiana Bitters is a one-person, small-batch maker of cocktail bitters and single-ingredient extracts in Birmingham, AL, selling at local markets and by email. The site is written in the maker's own first-person voice. Brand rules: the name is written \"virginiana Bitters\" with lowercase virginiana; lists use the Oxford comma; the bitters are numbered #1, #2, #3, #5, and #6. Prices: bitters are $15 for 2 oz. and $22 for 4 oz.; Vanilla Extract is $25 for 2 oz.; all other extracts are $12 for 2 oz. Prices appear on the Home, In Stock, and FAQ pages only. Do not suggest explaining why the bitters are numbered, adding health claims, adding online ordering (sales happen in person and by email), adding prices to the Pairings or Recipes pages, or inventing customer quotes, awards, or facts. Do not assume the maker's gender: refer to them as \"the maker\" or \"you.\" Links appear as [link text](target); a phrase in that form is already a working link.";
 
 const K = "sitejudge.";
 const store = {
@@ -161,12 +161,16 @@ const critAvg = (pages, id) => { const v = pages.map(p => results[p.file].scores
 const stripLinks = s => String(s ?? "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
 
 /* ---------- Code checks (no AI) ---------- */
+// A product price is a dollar amount with "oz", "bitters", or "extract" within 30 characters (so a spirit's price in a recipe note doesn't count).
+const productPrices = t => [...t.matchAll(/\$\d+(?:\.\d\d)?/g)].map(m => ({price:m[0], ctx:t.slice(Math.max(0,m.index-40), m.index+m[0].length+40).replace(/\n/g," ")})).filter(m => /oz|bitters|extract/i.test(m.ctx.slice(10, -10)));
 const CHECKS = [
   {name:"Brand name is lowercase \"virginiana\"", test:t => [...t.matchAll(/[^\n]{0,40}\bVirginiana\b[^\n]{0,40}/g)].map(m=>m[0])},
   {name:"First-person singular (no we, our, or us)", test:t => [...t.matchAll(/[^\n]{0,40}\b(we|our|ours|us|we're|we've)\b[^\n]{0,40}/gi)].map(m=>m[0]).filter(s=>!/among us|most of us|all of us|here we are/i.test(s))},
   {name:"No health or medical claims", test:t => [...t.matchAll(/[^\n]{0,40}\b(cures?|cured|heal(s|ing)?|remed(y|ies)|detox\w*|medicinal|immun\w*|aids? digestion|health benefits?)\b[^\n]{0,40}/gi)].map(m=>m[0])},
   {name:"Oxford comma in lists (possible misses)", test:t => [...t.matchAll(/(?<![\w#-])[\w#-]+(?: [\w#-]+){0,2}, (?!(like|such as|including|especially)\b)[\w#-]+(?: [\w#-]+)? (and|or) (?!(a|an|the)\b)[\w#-]+(?: [\w#-]+){0,2}[.,;:)]/g)].map(m=>m[0])},
   {name:"Full product names (#3 House Aromatic, Málà Citrus)", test:t => [...t.matchAll(/#3 House(?! Aromatic)[^\n]{0,20}|\bMala Citrus/g)].map(m=>m[0])},
+  {name:"Prices match the price list (\$15, \$22, \$25, \$12)", test:t => productPrices(t).filter(m => !/^\$(15|22|25|12)$/.test(m.price)).map(m => m.ctx)},
+  {name:"No prices on Pairings or Recipes", test:(t,p) => /^(pairings|recipes)\.html$/.test(p.file) ? productPrices(t).map(m => m.ctx) : []},
   {name:"Every page links somewhere next", test:(t,p) => (p.links && p.links.length) ? [] : ["No links in the page's main content"]}
 ];
 
@@ -199,7 +203,7 @@ ${CRITERIA.map(c => `- ${c.id} (${c.name}): ${c.rubric}`).join("\n")}
 For each criterion give:
 - "score": a whole number from 1 to 5, or null only if the criterion truly does not fit this page's purpose (for example, Marketing on a page that is only meant to answer questions). Use null sparingly.
 - "evidence": an exact quote of 4 to 20 words copied from the page text that best supports the score, or "" if nothing applies
-- "suggestion": one specific, practical change to this page that would raise the score, in one sentence. Follow the brand rules. Only refer to things that are actually in the page text: never mention prices, spellings, names, or details that are not there. Use "" when the score is 5 or null.
+- "suggestion": one specific, practical change to this page that would raise the score, in one sentence. Follow the brand rules. Only refer to things that are actually in the page text: never mention spellings, names, or details that are not there. Use "" when the score is 5 or null.
 - "about": if the suggestion is about existing text, an exact quote of that text from the page; if it proposes adding something new, ""
 
 Also list "oxford_misses": exact quotes of any list of three or more items on the page that is missing the Oxford (serial) comma before "and" or "or". Use [] if there are none.
