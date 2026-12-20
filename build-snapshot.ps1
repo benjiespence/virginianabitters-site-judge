@@ -33,12 +33,47 @@ function Get-Text([string]$html) {
 
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $result = @()
+
+# The Inventory sheet drives the stock list, the "other flavors" sentence, and the Pairings bespoke tags.
+$csv = $null
+try {
+  $csv = (Invoke-WebRequest "https://docs.google.com/spreadsheets/d/1gwZtf2W5FsF-CHQZiF0qJPjppsDoci4cfTQnlKMUqgY/gviz/tq?tqx=out:csv&sheet=Inventory" -UseBasicParsing).Content | ConvertFrom-Csv
+} catch { }
+function Test-Yes($v) { return [string]$v -match '^(y|yes|true|x)\b' }
+function Get-Total($r) { $t = 0; [void][int]::TryParse([string]$r.'Total in stock', [ref]$t); return $t }
+# Same rule as the site: bitters and regular extracts always show; bespoke extracts only while in stock or made to order.
+function Test-Shown($r) { return ($r.Type -like "Bitters*") -or -not (Test-Yes $r.Bespoke) -or (Get-Total $r) -gt 0 -or (Test-Yes $r.'Made to order') }
+function Join-List($items) {
+  $a = @($items)
+  if ($a.Count -le 1) { return ($a -join '') }
+  if ($a.Count -eq 2) { return "$($a[0]) and $($a[1])" }
+  return (($a[0..($a.Count - 2)] -join ', ') + ", and " + $a[-1])
+}
+function Get-Key([string]$s) { return ($s.Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '' -replace [char]0x2019, "'").ToLower().Trim() }
 foreach ($file in $pages.Keys) {
   $html = [IO.File]::ReadAllText((Join-Path $Site $file), $utf8)
   $title = $pages[$file]
   $h1 = [regex]::Match($html, '(?s)<h1[^>]*>(.*?)</h1>').Groups[1].Value
   $main = [regex]::Match($html, '(?s)<main[^>]*>(.*?)</main>').Groups[1].Value
   $main = [regex]::Replace($main, '(?s)<section class="hero[^"]*">.*?</section>', '')
+
+  if ($file -eq 'pairings.html' -and $csv) {
+    # Bespoke tags load live: "Bespoke: available now" or "Bespoke: sold out for now".
+    $main = [regex]::Replace($main, '(<h3>([^<]*)</h3>\s*<p class="bespoke-tag">)Bespoke(</p>)', {
+      param($m)
+      $k = Get-Key ([System.Net.WebUtility]::HtmlDecode($m.Groups[2].Value))
+      $row = $csv | Where-Object { $n = Get-Key $_.Product; $n.StartsWith($k) -or $k.StartsWith($n) } | Select-Object -First 1
+      $status = if (-not $row) { 'Bespoke' } elseif (Test-Shown $row) { 'Bespoke: available now' } else { 'Bespoke: sold out for now' }
+      $m.Groups[1].Value + $status + $m.Groups[3].Value
+    })
+  }
+  if ($file -eq 'recipes.html') {
+    # The product filter buttons are built by JavaScript from the bold product names in each recipe.
+    $prods = [regex]::Matches($main, '<strong>(.*?)</strong>') | ForEach-Object { [System.Net.WebUtility]::HtmlDecode($_.Groups[1].Value) -replace '\s+(Bitters|Extract)$', '' } | Select-Object -Unique
+    $bit = @($prods | Where-Object { $_.StartsWith('#') } | Sort-Object)
+    $ext = @($prods | Where-Object { -not $_.StartsWith('#') } | Sort-Object)
+    $main = $main -replace '<div class="pair-filter recipe-filter"[^>]*></div>', ("<p>Show recipes with: Everything | " + (($bit + $ext) -join ' | ') + "</p>")
+  }
   $intro = ''
   if ($file -eq 'index.html') {
     $lede = [regex]::Match($html, '(?s)<p class="lede">(.*?)</p>').Groups[1].Value
@@ -46,21 +81,24 @@ foreach ($file in $pages.Keys) {
   } else {
     $intro = "## " + (Get-Text $h1) + "`n`n"
   }
+  $names = @{ "#3 House" = "#3 House Aromatic"; "Mala Citrus" = "M$([char]0xE1)l$([char]0xE0) Citrus" }  # same display names as the site
+  if ($file -eq 'stock.html' -and $csv) {
+    # "Other flavors I've made before" sentence: bespoke extracts that are sold out and not made to order.
+    $past = @($csv | Where-Object { $_.Type -notlike "Bitters*" -and -not (Test-Shown $_) } | ForEach-Object { $_.Product } | Sort-Object)
+    if ($past.Count) { $main = $main -replace '<span id="past-extracts" hidden></span>', (" Other flavors I've made before include " + (Join-List $past) + ".") }
+  }
   $text = $intro + (Get-Text $main)
 
   if ($file -eq 'stock.html') {
     # The stock list loads live from the Inventory sheet, so add what it shows right now.
     try {
-      $csv = (Invoke-WebRequest "https://docs.google.com/spreadsheets/d/1gwZtf2W5FsF-CHQZiF0qJPjppsDoci4cfTQnlKMUqgY/gviz/tq?tqx=out:csv&sheet=Inventory" -UseBasicParsing).Content | ConvertFrom-Csv
-      $names = @{ "#3 House" = "#3 House Aromatic"; "Mala Citrus" = "M$([char]0xE1)l$([char]0xE0) Citrus" }  # same display names as the site
-      # Same rules as the site: bitters and core extracts always show; other extracts only while in stock.
-      $core = @("Cassia Cinnamon","Cranberry","Gentian Root","Graham Cracker","Green Cardamom","Lavender","Lemon Verbena","Mala Citrus","Passion Fruit","Pink Peppercorn","Schizandra","Vanilla")
-      $shown = $csv | Where-Object { $prod = $_.Product; $_.Type -like "Bitters*" -or [int]$_.'Total in stock' -gt 0 -or $_.'Made to order' -match '^(y|yes|true|x)\b' -or @($core | Where-Object { $prod.StartsWith($_) }).Count -gt 0 }
+      if (-not $csv) { throw "no sheet" }
+      $shown = $csv | Where-Object { Test-Shown $_ }
       function Get-Card($r) {
         $n = if ($names.ContainsKey($r.Product)) { $names[$r.Product] } else { $r.Product }
-        $t = [int]$r.'Total in stock'
+        $t = Get-Total $r
         $avail = if ($r.Availability) { $r.Availability.Trim().Substring(0,1).ToLower() + $r.Availability.Trim().Substring(1) } else { "" }
-        $made = $r.'Made to order' -match '^(y|yes|true|x)\b'
+        $made = Test-Yes $r.'Made to order'
         $badge = if ($made) { "Made to order (I can make more bottles anytime.)" } elseif ($t -eq 0 -and $avail) { "Back in $avail" } elseif ($t -eq 0) { "Sold out" } elseif ($t -le 2) { "Only $t left" } else { "In stock" }
         if ($avail -and $t -gt 0 -and -not $made) { $badge += " (More coming in $avail.)" }
         "- ${n}: $badge"
