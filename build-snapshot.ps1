@@ -106,7 +106,7 @@ foreach ($file in $pages.Keys) {
         $t = Get-Total $r
         $avail = if ($r.Availability) { $r.Availability.Trim().Substring(0,1).ToLower() + $r.Availability.Trim().Substring(1) } else { "" }
         $made = Test-Yes $r.'Made to order'
-        $badge = if ($made) { "More on hand (I bottle it as needed, so just ask.)" } elseif ($t -eq 0 -and $avail) { "Back in $avail" } elseif ($t -eq 0) { "Sold out" } elseif ($t -le 2) { "Only $t left" } else { "In stock" }
+        $badge = if ($made) { "More on hand" } elseif ($t -eq 0 -and $avail) { "Sold out, back in $avail" } elseif ($t -eq 0) { "Sold out" } elseif ($t -le 2) { "Only $t left" } else { "In stock" }
         if ($avail -and $t -gt 0 -and -not $made) { $badge += " (More coming in $avail.)" }
         "- ${n}: $badge"
       }
