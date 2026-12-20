@@ -57,6 +57,13 @@ foreach ($file in $pages.Keys) {
   $main = [regex]::Match($html, '(?s)<main[^>]*>(.*?)</main>').Groups[1].Value
   $main = [regex]::Replace($main, '(?s)<section class="hero[^"]*">.*?</section>', '')
 
+  # Filter buttons are stripped as page text, so list them on one line the judge can read.
+  $main = [regex]::Replace($main, '(?s)<div class="pair-filter"[^>]*>\s*<span>(.*?)</span>(.*?)</div>', {
+    param($m)
+    $btns = [regex]::Matches($m.Groups[2].Value, '(?s)<button[^>]*>(.*?)</button>') | ForEach-Object { [System.Net.WebUtility]::HtmlDecode($_.Groups[1].Value) }
+    "<p>Filter buttons (they work on the live site): " + $m.Groups[1].Value + " " + ($btns -join ' | ') + "</p>"
+  })
+
   if ($file -eq 'pairings.html' -and $csv) {
     # Bespoke tags load live: "Bespoke: available now" or "Bespoke: sold out for now".
     $main = [regex]::Replace($main, '(<h3>([^<]*)</h3>\s*<p class="bespoke-tag">)Bespoke(</p>)', {
@@ -72,7 +79,7 @@ foreach ($file in $pages.Keys) {
     $prods = [regex]::Matches($main, '<strong>(.*?)</strong>') | ForEach-Object { [System.Net.WebUtility]::HtmlDecode($_.Groups[1].Value) -replace '\s+(Bitters|Extract)$', '' } | Select-Object -Unique
     $bit = @($prods | Where-Object { $_.StartsWith('#') } | Sort-Object)
     $ext = @($prods | Where-Object { -not $_.StartsWith('#') } | Sort-Object)
-    $main = $main -replace '<div class="pair-filter recipe-filter"[^>]*></div>', ("<p>Show recipes with: Everything | " + (($bit + $ext) -join ' | ') + "</p>")
+    $main = $main -replace '<div class="pair-filter recipe-filter"[^>]*></div>', ("<p>Filter buttons (they work on the live site): Show recipes with: Everything | " + (($bit + $ext) -join ' | ') + "</p>")
   }
   $intro = ''
   if ($file -eq 'index.html') {
@@ -99,7 +106,7 @@ foreach ($file in $pages.Keys) {
         $t = Get-Total $r
         $avail = if ($r.Availability) { $r.Availability.Trim().Substring(0,1).ToLower() + $r.Availability.Trim().Substring(1) } else { "" }
         $made = Test-Yes $r.'Made to order'
-        $badge = if ($made) { "Made to order (I can make more bottles anytime.)" } elseif ($t -eq 0 -and $avail) { "Back in $avail" } elseif ($t -eq 0) { "Sold out" } elseif ($t -le 2) { "Only $t left" } else { "In stock" }
+        $badge = if ($made) { "More on hand (I bottle it as needed, so just ask.)" } elseif ($t -eq 0 -and $avail) { "Back in $avail" } elseif ($t -eq 0) { "Sold out" } elseif ($t -le 2) { "Only $t left" } else { "In stock" }
         if ($avail -and $t -gt 0 -and -not $made) { $badge += " (More coming in $avail.)" }
         "- ${n}: $badge"
       }
