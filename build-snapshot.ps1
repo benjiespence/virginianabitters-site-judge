@@ -122,9 +122,11 @@ foreach ($file in $pages.Keys) {
         $avail = if ($r.Availability) { $r.Availability.Trim().Substring(0,1).ToLower() + $r.Availability.Trim().Substring(1) } else { "" }
         $made = Test-Yes $r.'Made to order'
         $badge = if ($made) { "More on hand" } elseif ($t -eq 0 -and $avail) { "Sold out, back in $avail" } elseif ($t -eq 0) { "Sold out" } elseif ($t -le 2) { "Only $t left" } else { "In stock" }
-        if ($avail -and $t -gt 0 -and -not $made) { $badge += " (More coming in $avail.)" }
-        if ($r.Type -notlike "Bitters*" -and (Test-Yes $r.Bespoke)) { $n += " [Bespoke label]" }
-        "- ${n}: $badge"
+        # Read like the card on the site: name, bespoke tag, bottle counts by size, status badge, then any restock note.
+        $note = if ($avail -and $t -gt 0 -and -not $made) { " Note under the badge: More coming in $avail." } else { "" }
+        $tag = if ($r.Type -notlike "Bitters*" -and (Test-Yes $r.Bespoke)) { " (tag: Bespoke)" } else { "" }
+        $sizes = if ($r.Type -like "Bitters*") { "2 oz.: $($r.'2 oz. in stock'), 4 oz.: $($r.'4 oz. in stock')" } else { "2 oz.: $($r.'2 oz. in stock')" }
+        "- ${n}${tag}. $sizes. Badge: $badge.$note"
       }
       $bitters = ($shown | Where-Object { $_.Type -like "Bitters*" } | ForEach-Object { Get-Card $_ }) -join "`n"
       $extracts = ($shown | Where-Object { $_.Type -notlike "Bitters*" } | ForEach-Object { Get-Card $_ }) -join "`n"
