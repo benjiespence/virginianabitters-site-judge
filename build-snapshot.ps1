@@ -107,7 +107,7 @@ foreach ($file in $pages.Keys) {
   if ($file -eq 'stock.html' -and $csv) {
     # "Other flavors I've made before" sentence: bespoke extracts that are sold out and not made to order.
     $past = @($csv | Where-Object { $_.Type -notlike "Bitters*" -and -not (Test-Shown $_) } | ForEach-Object { $_.Product } | Sort-Object)
-    if ($past.Count) { $main = $main -replace '<span id="past-extracts" hidden></span>', (" Other flavors I've made before include " + (Join-List $past) + ".") }
+    if ($past.Count) { $main = $main -replace '<p id="past-extracts" hidden></p>', ("<p>Other flavors I've made before include " + (Join-List $past) + ".</p>") }
   }
   $text = $intro + (Get-Text $main)
 
@@ -126,6 +126,7 @@ foreach ($file in $pages.Keys) {
         $note = if ($avail -and $t -gt 0 -and -not $made) { " Note under the badge: More coming in $avail." } else { "" }
         $tag = if ($r.Type -notlike "Bitters*" -and (Test-Yes $r.Bespoke)) { " (tag: Bespoke)" } else { "" }
         $sizes = if ($r.Type -like "Bitters*") { "2 oz.: $($r.'2 oz. in stock'), 4 oz.: $($r.'4 oz. in stock')" } else { "2 oz.: $($r.'2 oz. in stock')" }
+        if ($made -and $t -eq 0) { $sizes = "No bottle counts shown" }  # same as the site: made to order with none bottled
         "- ${n}${tag}. $sizes. Badge: $badge.$note"
       }
       $bitters = ($shown | Where-Object { $_.Type -like "Bitters*" } | ForEach-Object { Get-Card $_ }) -join "`n"
