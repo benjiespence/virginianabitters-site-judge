@@ -64,6 +64,20 @@ foreach ($file in $pages.Keys) {
     "<p>Filter buttons (they work on the live site): " + $m.Groups[1].Value + " " + ($btns -join ' | ') + "</p>"
   })
 
+  if ($file -eq 'index.html') {
+    # Scroll arrows between Home sections: show them as one readable line, not as page text.
+    $main = [regex]::Replace($main, '(?s)<a class="scroll-cue[^"]*"[^>]*>.*?<span class="scroll-cue-text">(.*?)</span>.*?</a>', '<p>(Scroll arrow down to the next section: "$1")</p>')
+    if ($csv) {
+      # Both extract lists load live from the Inventory sheet.
+      $names0 = @{ "Mala Citrus" = "M$([char]0xE1)l$([char]0xE0) Citrus" }
+      $ex = @($csv | Where-Object { $_.Type -notlike "Bitters*" })
+      $reg = @($ex | Where-Object { -not (Test-Yes $_.Bespoke) } | ForEach-Object { if ($names0.ContainsKey($_.Product)) { $names0[$_.Product] } else { $_.Product } })
+      $bes = @($ex | Where-Object { (Test-Yes $_.Bespoke) -and (Test-Shown $_) } | ForEach-Object { $_.Product })
+      if ($reg.Count) { $main = [regex]::Replace($main, '(?s)(<ul class="pill-list" id="extract-list">).*?(</ul>)', { param($m) $m.Groups[1].Value + (($reg | ForEach-Object { "<li>$_</li>" }) -join '') + $m.Groups[2].Value }) }
+      if ($bes.Count) { $main = $main -replace '<ul class="pill-list" id="bespoke-list"></ul>', ('<ul class="pill-list">' + (($bes | ForEach-Object { "<li>$_</li>" }) -join '') + '</ul>') }
+      else { $main = [regex]::Replace($main, '(?s)<div id="bespoke-now" hidden>.*?</div>', '') }
+    }
+  }
   if ($file -eq 'pairings.html' -and $csv) {
     # Bespoke tags load live: "Bespoke: available now" or "Bespoke: sold out for now".
     $main = [regex]::Replace($main, '(<h3>([^<]*)</h3>\s*<p class="bespoke-tag">)Bespoke(</p>)', {
@@ -84,7 +98,7 @@ foreach ($file in $pages.Keys) {
   $intro = ''
   if ($file -eq 'index.html') {
     $lede = [regex]::Match($html, '(?s)<p class="lede">(.*?)</p>').Groups[1].Value
-    $intro = "Slogan: Explore a new world of flavor.`nTagline: $lede`nButtons: See what's in stock / Get the recipes`n`n"
+    $intro = "Slogan: Explore a new world of flavor.`nTagline: $lede`nButtons: See what's in stock / Get the recipes`n(Scroll arrow down to the next section: `"Meet the bitters`")`n`n"
   } else {
     $intro = "## " + (Get-Text $h1) + "`n`n"
   }
@@ -108,6 +122,7 @@ foreach ($file in $pages.Keys) {
         $made = Test-Yes $r.'Made to order'
         $badge = if ($made) { "More on hand" } elseif ($t -eq 0 -and $avail) { "Sold out, back in $avail" } elseif ($t -eq 0) { "Sold out" } elseif ($t -le 2) { "Only $t left" } else { "In stock" }
         if ($avail -and $t -gt 0 -and -not $made) { $badge += " (More coming in $avail.)" }
+        if ($r.Type -notlike "Bitters*" -and (Test-Yes $r.Bespoke)) { $badge = "Bespoke tag; " + $badge }
         "- ${n}: $badge"
       }
       $bitters = ($shown | Where-Object { $_.Type -like "Bitters*" } | ForEach-Object { Get-Card $_ }) -join "`n"
