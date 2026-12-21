@@ -100,7 +100,8 @@ foreach ($file in $pages.Keys) {
     $lede = [regex]::Match($html, '(?s)<p class="lede">(.*?)</p>').Groups[1].Value
     $intro = "Slogan: Explore a new world of flavor.`nTagline: $lede`nButtons: See what's in stock / Get the recipes`n(Scroll arrow down to the next section: `"Meet the bitters`")`n`n"
   } else {
-    $intro = "## " + (Get-Text $h1) + "`n`n"
+    # Subpages now carry their h1 inside <main>, so only add it here if it isn't already there.
+    $intro = if ($main -match '<h1') { '' } else { "## " + (Get-Text $h1) + "`n`n" }
   }
   $names = @{ "#3 House" = "#3 House Aromatic"; "Mala Citrus" = "M$([char]0xE1)l$([char]0xE0) Citrus" }  # same display names as the site
   if ($file -eq 'stock.html' -and $csv) {
@@ -122,7 +123,7 @@ foreach ($file in $pages.Keys) {
         $made = Test-Yes $r.'Made to order'
         $badge = if ($made) { "More on hand" } elseif ($t -eq 0 -and $avail) { "Sold out, back in $avail" } elseif ($t -eq 0) { "Sold out" } elseif ($t -le 2) { "Only $t left" } else { "In stock" }
         if ($avail -and $t -gt 0 -and -not $made) { $badge += " (More coming in $avail.)" }
-        if ($r.Type -notlike "Bitters*" -and (Test-Yes $r.Bespoke)) { $badge = "Bespoke tag; " + $badge }
+        if ($r.Type -notlike "Bitters*" -and (Test-Yes $r.Bespoke)) { $n += " [Bespoke label]" }
         "- ${n}: $badge"
       }
       $bitters = ($shown | Where-Object { $_.Type -like "Bitters*" } | ForEach-Object { Get-Card $_ }) -join "`n"
