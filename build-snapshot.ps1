@@ -66,7 +66,7 @@ foreach ($file in $pages.Keys) {
 
   if ($file -eq 'index.html') {
     # Scroll arrows between Home sections: show them as one readable line, not as page text.
-    $main = [regex]::Replace($main, '(?s)<a class="scroll-cue[^"]*"[^>]*>.*?<span class="scroll-cue-text">(.*?)</span>.*?</a>', '<p>(Scroll arrow down to the next section: "$1")</p>')
+    $main = [regex]::Replace($main, '(?s)<a class="scroll-cue[^"]*"[^>]*>.*?<span class="scroll-cue-text">(.*?)</span>.*?</a>', '')
     if ($csv) {
       # Both extract lists load live from the Inventory sheet.
       $names0 = @{ "Mala Citrus" = "M$([char]0xE1)l$([char]0xE0) Citrus" }
@@ -98,7 +98,7 @@ foreach ($file in $pages.Keys) {
   $intro = ''
   if ($file -eq 'index.html') {
     $lede = [regex]::Match($html, '(?s)<p class="lede">(.*?)</p>').Groups[1].Value
-    $intro = "Slogan: Explore a new world of flavor.`nTagline: $lede`nButtons: See what's in stock / Get the recipes`n(Scroll arrow down to the next section: `"Meet the bitters`")`n`n"
+    $intro = "Slogan: Explore a new world of flavor.`nTagline: $lede`nButtons: See what's in stock / Get the recipes`n(A floating scroll arrow at the bottom of the screen points to the next section: Meet the bitters, then Explore the extracts, then Where to find me.)`n`n"
   } else {
     # Subpages now carry their h1 inside <main>, so only add it here if it isn't already there.
     $intro = if ($main -match '<h1') { '' } else { "## " + (Get-Text $h1) + "`n`n" }
