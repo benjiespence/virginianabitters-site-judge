@@ -98,7 +98,7 @@ foreach ($file in $pages.Keys) {
   $intro = ''
   if ($file -eq 'index.html') {
     $lede = [regex]::Match($html, '(?s)<p class="lede">(.*?)</p>').Groups[1].Value
-    $intro = "Slogan: Explore a new world of flavor.`nTagline: $lede`nButtons: See what's in stock / Get the recipes`n(A floating scroll arrow at the bottom of the screen points to the next section: Meet the bitters, then Explore the extracts, then Where to find me.)`n`n"
+    $intro = "Slogan: Explore a new world of flavor. (An arrivals-board animation flips the first word: Discover, then one random word each from a find-it, make-it, and enjoy-it group, settling on Explore.)`nTagline: $lede`nButtons: See what's in stock / Get the recipes`n(A floating scroll arrow at the bottom of the screen points to the next section: Meet the bitters, then Explore the extracts, then Where to find me.)`n`n"
   } else {
     # Subpages now carry their h1 inside <main>, so only add it here if it isn't already there.
     $intro = if ($main -match '<h1') { '' } else { "## " + (Get-Text $h1) + "`n`n" }
