@@ -7,7 +7,7 @@ param(
 
 $pages = [ordered]@{
   'index.html' = 'Home'; 'how-to-use.html' = 'How to Use'; 'pairings.html' = 'Pairings';
-  'recipes.html' = 'Recipes'; 'stock.html' = 'In Stock'; 'markets.html' = 'Markets'; 'faq.html' = 'FAQ'
+  'recipes.html' = 'Recipes'; 'stock.html' = 'In Stock'; 'markets.html' = 'Markets'; 'faq.html' = 'FAQ'; 'contact.html' = 'Contact'
 }
 
 function Get-Text([string]$html) {
