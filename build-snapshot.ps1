@@ -124,13 +124,16 @@ foreach ($file in $pages.Keys) {
         $badge = if ($made) { "More on hand" } elseif ($t -eq 0 -and $avail) { "Sold out, back in $avail" } elseif ($t -eq 0) { "Sold out" } elseif ($t -le 2) { "Only $t left" } else { "In stock" }
         # Read like the card on the site: name, bespoke tag, bottle counts by size, status badge, then any restock note.
         $note = if ($avail -and $t -gt 0 -and -not $made) { " Note under the badge: More coming in $avail." } else { "" }
-        $tag = if ($r.Type -notlike "Bitters*" -and (Test-Yes $r.Bespoke)) { " (tag: Bespoke)" } else { "" }
+        $tag = ""  # extracts are grouped under Regular and Bespoke subheadings, so cards carry no tag
         $sizes = if ($r.Type -like "Bitters*") { "2 oz.: $($r.'2 oz. in stock'), 4 oz.: $($r.'4 oz. in stock')" } else { "2 oz.: $($r.'2 oz. in stock')" }
-        if ($made -and $t -eq 0) { $sizes = "No bottle counts shown" }  # same as the site: made to order with none bottled
+        if ($made -and $t -eq 0) { $sizes = "Bottled on request" }  # same as the site: made to order with none bottled
         "- ${n}${tag}. $sizes. Badge: $badge.$note"
       }
       $bitters = ($shown | Where-Object { $_.Type -like "Bitters*" } | ForEach-Object { Get-Card $_ }) -join "`n"
-      $extracts = ($shown | Where-Object { $_.Type -notlike "Bitters*" } | ForEach-Object { Get-Card $_ }) -join "`n"
+      $exAll = @($shown | Where-Object { $_.Type -notlike "Bitters*" })
+      $exReg = ($exAll | Where-Object { -not (Test-Yes $_.Bespoke) } | ForEach-Object { Get-Card $_ }) -join "`n"
+      $exBes = ($exAll | Where-Object { Test-Yes $_.Bespoke } | ForEach-Object { Get-Card $_ }) -join "`n"
+      $extracts = if ($exReg -and $exBes) { "### Regular Extracts`n$exReg`n`n### Bespoke Extracts`n$exBes" } else { "$exReg$exBes" }
       $text = $text -replace "Checking current stock[^\n]*", "Last checked $(Get-Date -Format 'MMM d, yyyy, h:mm tt')."
       # Put the cards under their headings, as visitors see them (they load live from the inventory sheet).
       $text = $text -replace "## Bitters\s*", "## Bitters`n$bitters`n`n" -replace "## Extracts\s*", "## Extracts`n$extracts`n`n"
